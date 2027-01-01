@@ -1,0 +1,18 @@
+# Contributing to Duet
+
+Use Node 24.12+ and a clean checkout.
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm run format
+```
+
+The test suite uses loopback fixtures, temporary directories and synthetic inputs. It does not require either provider account. Keep fixtures anonymous. For manual tests use a throwaway thread, no sensitive files and your own authorized accounts.
+
+- `duet.mjs`, `src/config.mjs`, `src/login.mjs` manage installation and login startup.
+- `src/catalog.ts` merges models. `src/router.ts` negotiates the transport and separates providers.
+- `src/claude.ts` runs the CLI. `src/request.ts` and `src/responses.ts` translate turns and tool calls.
+- `src/server.ts` starts the installed service.
+
+Include a regression test for behavior changes. For compatibility reports include versions, OS, the failing step and a minimal redacted reproduction. See [SECURITY.md](SECURITY.md) before posting logs.
