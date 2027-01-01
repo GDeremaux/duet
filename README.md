@@ -85,7 +85,7 @@ Duet extends the live model list and translates Claude's structured replies into
 
 ## Keeping it running
 
-Duet leaves both apps untouched and picks up new OpenAI catalog entries dynamically. Upstream changes can still break compatibility. Use `node duet.mjs doctor` after upgrades. [Update or remove Duet](docs/setup.md#updates) from your checkout.
+Duet leaves both apps untouched and picks up new OpenAI catalog entries dynamically. CI checks a synthetic model list against the latest Codex CLI every week. Upstream changes can still break compatibility. Use `node duet.mjs doctor` after upgrades. [Update or remove Duet](docs/setup.md#updates) from your checkout.
 
 ## Credits
 

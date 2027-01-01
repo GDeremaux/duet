@@ -15,4 +15,6 @@ The test suite uses loopback fixtures, temporary directories and synthetic input
 - `src/claude.ts` runs the CLI. `src/request.ts` and `src/responses.ts` translate turns and tool calls.
 - `src/server.ts` starts the installed service.
 
+Run `node test/catalog-contract.mjs` with Codex CLI on PATH to validate a synthetic catalog through the actual app-server. CI runs this against the latest published CLI on Linux, including on the weekly schedule. It does not exercise hosted inference.
+
 Include a regression test for behavior changes. For compatibility reports include versions, OS, the failing step and a minimal redacted reproduction. See [SECURITY.md](SECURITY.md) before posting logs.
