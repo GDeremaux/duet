@@ -26,7 +26,7 @@ export function editConfig(source, url, remove = false) {
     throw Error("The endpoint changed. Refusing to edit your configuration.");
   let out = source.replace(/^[ \t]*openai_base_url\s*=.*(?:\r?\n|$)/m, "");
   delete config.openai_base_url;
-  if (/^claude-(haiku|opus|sonnet|fable)$/.test(config.model)) {
+  if (/^claude-[a-z][a-z0-9-]*$/.test(config.model)) {
     out = out.replace(/^[ \t]*model\s*=.*(?:\r?\n|$)/m, "");
     delete config.model;
   }

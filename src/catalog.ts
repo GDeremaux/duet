@@ -7,16 +7,16 @@ export const aliases = new Map([
 
 type Model = { slug: string; visibility?: string; priority?: number; [key: string]: unknown };
 
-export function merge(models: Model[]) {
+export function merge(models: Model[], labels: ReadonlyMap<string, string> = aliases) {
   // Inherit the current client's tool dialect, without pinning a specific GPT release.
   const base =
     models.find((m) => m.visibility === "list" && m.slug?.startsWith("gpt-")) ??
-    models.find((m) => m.visibility === "list" && !aliases.has(m.slug));
+    models.find((m) => m.visibility === "list" && !labels.has(m.slug));
   if (!base) return models;
   const existing = new Set(models.map((m) => m.slug));
   return [
     ...models,
-    ...Array.from(aliases)
+    ...Array.from(labels)
       .filter(([slug]) => !existing.has(slug))
       .map(([slug, name], i) => ({
         ...base,

@@ -18,6 +18,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { endpoint, readConfig, editConfig, atomic } from "./src/config.mjs";
 import { login } from "./src/login.mjs";
 import { claudeEnv } from "./src/claude.ts";
+import { discover, readExtras } from "./src/models.ts";
 import pkg from "./package.json" with { type: "json" };
 
 const home = homedir();
@@ -152,16 +153,34 @@ function commit(before, after) {
 
 async function main() {
   if (
-    !["doctor", "install", "update", "uninstall", "start"].includes(command) ||
+    !["models", "doctor", "install", "update", "uninstall", "start"].includes(command) ||
     args.some((a) => a !== "--manual")
   ) {
-    console.log("Usage: node duet.mjs install [--manual] | doctor | update | start | uninstall");
+    console.log(
+      "Usage: node duet.mjs install [--manual] | models | doctor | update | start | uninstall",
+    );
     if (command && command !== "--help") process.exitCode = 1;
     return;
   }
   const old = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
   const before = readConfig(config);
+  const modelFile = join(root, "models.json");
+  if (command === "models") {
+    const rows = await discover({ binary: old?.binary ?? binary(), cwd: old?.cwd ?? home });
+    const extras = readExtras(modelFile);
+    for (const row of rows)
+      console.log(
+        row.slug.padEnd(35),
+        row.label.padEnd(23),
+        row.extra ? (extras.includes(row.slug) ? "enabled" : "optional") : "default",
+      );
+    for (const value of extras)
+      if (!rows.some((row) => row.slug === value)) console.warn("Unavailable:", value);
+    console.log("Configuration:", modelFile);
+    return;
+  }
   if (command === "doctor") {
+    readExtras(modelFile);
     checkClaude(old?.binary ?? binary(), old?.cwd ?? home);
     if (!old) throw Error("Duet is not installed.");
     const info = await health(old);
@@ -211,9 +230,19 @@ async function main() {
     if (!lstatSync(dir).isDirectory()) throw Error("Use a regular directory for Duet.");
   }
   checkClaude(state.binary, state.cwd);
-  const files = ["catalog", "claude", "request", "responses", "types", "router", "server"].map(
-    (n) => n + ".ts",
-  );
+  if (!existsSync(modelFile))
+    atomic(modelFile, JSON.stringify({ extraModels: [] }, null, 2) + "\n");
+  readExtras(modelFile);
+  const files = [
+    "catalog",
+    "claude",
+    "request",
+    "responses",
+    "types",
+    "router",
+    "models",
+    "server",
+  ].map((n) => n + ".ts");
   const previous = new Map();
   if (old) {
     for (const name of files) {

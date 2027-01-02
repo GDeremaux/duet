@@ -12,7 +12,7 @@ import type { ClaudeResult, ProxyOutput, ResponsesRequest } from "./types.ts";
 import { aliases } from "./catalog.ts";
 import type { ReadableStream } from "node:stream/web";
 import { dirname, delimiter } from "node:path";
-export type Runtime = { binary: string; cwd: string };
+export type Runtime = { binary: string; cwd: string; modelsFile?: string; target?: string };
 export function claudeEnv(binary: string) {
   const env: NodeJS.ProcessEnv = {};
   for (const key of [
@@ -45,7 +45,7 @@ export function resolveModel(model: string): string {
   return name.toLowerCase();
 }
 
-export function buildClaudeArgs(request: ResponsesRequest): string[] {
+export function buildClaudeArgs(request: ResponsesRequest, target?: string): string[] {
   return [
     "-p",
     "--restricted",
@@ -61,7 +61,7 @@ export function buildClaudeArgs(request: ResponsesRequest): string[] {
     "stream-json",
     "--verbose",
     "--model",
-    resolveModel(request.model),
+    target ?? resolveModel(request.model),
     "--disallowed-tools",
     "ToolSearch,WebFetch,WebSearch",
     "--system-prompt",
@@ -98,7 +98,7 @@ class ClaudeWorker {
   constructor(request: ResponsesRequest, runtime: Runtime) {
     this.model = request.model;
     this.toolSignature = toolSignature(request);
-    const proc = spawn(runtime.binary, buildClaudeArgs(request), {
+    const proc = spawn(runtime.binary, buildClaudeArgs(request, runtime.target), {
       cwd: runtime.cwd,
       env: claudeEnv(runtime.binary),
       windowsHide: true,

@@ -19,6 +19,8 @@ test("standalone service starts outside the repo and stops on a private request"
   socket.listen(0, "127.0.0.1");
   await once(socket, "listening");
   const settings = {
+    cwd: dir,
+    binary: "unused",
     token: randomBytes(32).toString("hex"),
     control: randomBytes(32).toString("hex"),
     version: "test",
@@ -87,7 +89,10 @@ esac
     const installed = readFileSync(config, "utf8");
     run("install", "--manual");
     run("doctor");
+    const modelFile = join(dir, "duet", "models.json");
+    writeFileSync(modelFile, '{"extraModels":["claude-opus-5-5"]}');
     run("update");
+    assert.deepEqual(JSON.parse(readFileSync(modelFile, "utf8")).extraModels, ["claude-opus-5-5"]);
     assert.equal(readFileSync(config, "utf8"), installed);
     writeFileSync(config, installed + "# my custom note\n");
     run("uninstall");

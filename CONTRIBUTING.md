@@ -11,7 +11,7 @@ npm run format
 The test suite uses loopback fixtures, temporary directories and synthetic inputs. It does not require either provider account. Keep fixtures anonymous. For manual tests use a throwaway thread, no sensitive files and your own authorized accounts.
 
 - `duet.mjs`, `src/config.mjs`, `src/login.mjs` manage installation and login startup.
-- `src/catalog.ts` merges models. `src/router.ts` negotiates the transport and separates providers.
+- `src/models.ts` reads Claude Code model metadata and local preferences. `src/catalog.ts` merges models. `src/router.ts` negotiates the transport and separates providers.
 - `src/claude.ts` runs the CLI. `src/request.ts` and `src/responses.ts` translate turns and tool calls.
 - `src/server.ts` starts the installed service.
 

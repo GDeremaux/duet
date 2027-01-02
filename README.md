@@ -1,8 +1,19 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/dark.svg">
-    <img alt="duet — Switch models. Keep the thread." src="docs/light.svg" width="100%">
+    <img alt="Duet — Use your Claude subscription inside Codex." src="docs/light.svg" width="100%">
   </picture>
+</p>
+
+**Duet adds Claude models to Codex.** Pick Opus, Fable, Sonnet or Haiku alongside your GPT models. Switch mid-conversation in the desktop app or CLI without losing the thread or restarting Codex.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/model-picker.png" width="375">
+    <img src="docs/demo.gif" width="760" alt="Illustrated demo. Astra builds a focus timer, then Claude Opus starts it in the built-in Codex browser.">
+  </picture>
+  <br>
+  <sub>Illustrated demo · <a href="docs/model-picker.png">View the model picker</a></sub>
 </p>
 
 <p align="center">
@@ -16,10 +27,6 @@
   <a href="docs/setup.md">Setup & recovery</a> ·
   <a href="SECURITY.md">Privacy</a>
 </p>
-
-**Duet puts Claude in the Codex model picker.** Start a feature with Astra, ask Opus to review the diff, then switch back to run the tests. Your files, tool results and conversation stay in one thread.
-
-It works through the local Codex configuration shared by the desktop app and CLI. You can switch models between turns without restarting Codex.
 
 ## Installation
 
@@ -54,16 +61,18 @@ Restart Codex once. The installer saves your config, starts a local service and 
 
 ## Try it
 
-In the app, open the model picker. In an interactive CLI session, use `/model`. Pick one of the four Claude aliases or any of your existing OpenAI models.
+In the app, open the model picker. In an interactive CLI session, use `/model`. Duet shows the versions reported by Claude Code. The CLI aliases stay the same as those versions change.
 
-| Picker | CLI |
+| Example picker label | CLI |
 | --- | --- |
-| Claude Opus | `codex -m claude-opus` |
-| Claude Fable | `codex -m claude-fable` |
-| Claude Sonnet | `codex -m claude-sonnet` |
-| Claude Haiku | `codex -m claude-haiku` |
+| Claude Opus 5.6 | `codex -m claude-opus` |
+| Claude Fable 5.2 | `codex -m claude-fable` |
+| Claude Sonnet 5.6 | `codex -m claude-sonnet` |
+| Claude Haiku 5.5 | `codex -m claude-haiku` |
 
 For a quick check, give one model a made-up word. Switch models and ask for it back. Try a read-only tool call next.
+
+**Want an older model too?** Run `node duet.mjs models` to see the IDs available to you. [Add optional versions](docs/setup.md#choosing-models) in `~/.codex/duet/models.json`. Your preferences survive Duet updates.
 
 Claude Code chooses the version behind each alias. Availability, limits and possible charges depend on your account. Seeing an entry in the picker doesn't confirm access. Check [Anthropic's model guide](https://code.claude.com/docs/en/model-config) for Fable and fallback behavior.
 
@@ -82,6 +91,12 @@ Duet extends the live model list and translates Claude's structured replies into
 - **Tools** · Function calls, custom tools, namespaces, discovery and inline screenshots. Browser and MCP availability depend on the host. Hosted web search and individual plugins can behave differently.
 - **Streaming** · Claude returns a complete step at a time. Duet emits Responses events over HTTP. OpenAI traffic also uses HTTP streaming.
 - **Limits** · Long-thread compaction on Claude, audio and feature parity across models are outside the current scope. Start a new thread if you reach a context limit.
+
+## Is this allowed?
+
+We found no explicit ban on this specific local setup for personal use with your own accounts. [OpenAI documents proxy routing](https://learn.chatgpt.com/docs/config-file/config-advanced), and [Anthropic allows users to sign in to the unmodified Claude Code client](https://code.claude.com/docs/en/legal-and-compliance). Duet uses separate logins. [OpenAI does not support using a ChatGPT login for third-party inference](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway).
+
+Neither provider has approved Duet. [OpenAI’s terms](https://openai.com/policies/terms-of-use/) restrict automated extraction, and [Anthropic’s terms](https://www.anthropic.com/legal/consumer-terms) restrict automation outside permitted uses. How these rules apply to relaying a conversation between providers remains uncertain. Check the terms for your account before using Duet.
 
 ## Keeping it running
 

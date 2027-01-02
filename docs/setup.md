@@ -32,6 +32,22 @@ The active Codex home is `CODEX_HOME` or `~/.codex`. Duet creates a private `due
 
 The login entry uses the name `io.github.gderemaux.duet`. Desktop-only users can install without a standalone Codex CLI. The interactive CLI and `codex exec -m claude-sonnet "Reply OK"` use the same local route. That example sends a real request and may consume quota. Your app may remember the last selected model.
 
+## Choosing models
+
+Run `node duet.mjs models` from your checkout. The command queries Claude Code for model metadata without sending a prompt. It prints the model IDs, labels, status and location of your preferences.
+
+By default, the picker follows Claude Code’s main selection. An alias like `claude-opus` always launches `--model opus`. To keep an older version alongside it, copy its exact optional ID into `~/.codex/duet/models.json` (or `$CODEX_HOME/duet/models.json`).
+
+```json
+{
+  "extraModels": ["claude-opus-5-5", "claude-fable-5-1"]
+}
+```
+
+These are examples. Include only IDs reported by your client. Save the file, run `node duet.mjs models` again, then refresh Codex or reopen it if its list is cached. An enabled ID is passed to Claude Code as written. The provider may restrict, retire or substitute a model. Reset `extraModels` to `[]` to restore the default list. Switch away from an optional model before removing it.
+
+Duet rereads your preferences on catalog and Claude requests. It refreshes Claude Code metadata on demand after five minutes or when the executable changes. If discovery fails, Duet retries after 30 seconds and uses its last in-memory list or the four unversioned aliases. The updater preserves the preferences file.
+
 ## Updates
 
 Close other Codex sessions. Review the changes in the new release before applying them. For a checkout tracking main, run the following from the repository.

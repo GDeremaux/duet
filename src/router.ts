@@ -1,7 +1,8 @@
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import https from "node:https";
 import { zstdDecompressSync, gunzipSync } from "node:zlib";
-import { aliases, merge } from "./catalog.ts";
+import { modelSource } from "./models.ts";
+import { merge } from "./catalog.ts";
 import { validateRequest } from "./request.ts";
 import { responseObject, streamResponse } from "./responses.ts";
 import { runClaude, type Runtime } from "./claude.ts";
@@ -47,7 +48,13 @@ export function decode(body: Buffer, encoding?: string) {
 }
 
 // Use a fixed HTTPS origin. Never forward our local path prefix or browser cookies.
-function forward(req: IncomingMessage, res: Reply, path: string, body: Buffer) {
+function forward(
+  req: IncomingMessage,
+  res: Reply,
+  path: string,
+  body: Buffer,
+  labels?: ReadonlyMap<string, string>,
+) {
   const headers = { ...req.headers };
   for (const k of [
     "connection",
@@ -79,7 +86,7 @@ function forward(req: IncomingMessage, res: Reply, path: string, body: Buffer) {
             decode(await readBody(r), r.headers["content-encoding"]).toString(),
           );
           if (!Array.isArray(data.models)) throw Error("Missing models");
-          data.models = merge(data.models);
+          data.models = merge(data.models, labels);
           res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
           res.end(JSON.stringify(data));
         } catch {
@@ -101,7 +108,12 @@ function forward(req: IncomingMessage, res: Reply, path: string, body: Buffer) {
 }
 
 export type Settings = Runtime & { token: string; port: number; version: string; control: string };
-export function createRouter(settings: Settings, infer = runClaude, relay = forward) {
+export function createRouter(
+  settings: Settings,
+  infer = runClaude,
+  relay = forward,
+  getModels = modelSource(settings),
+) {
   const prefix = "/" + settings.token;
   let active = 0;
   const server = http.createServer(async (req, res) => {
@@ -135,7 +147,13 @@ export function createRouter(settings: Settings, infer = runClaude, relay = forw
       }
       if (!req.headers.authorization) return fail(res, 403, "Missing Codex authorization");
       if (req.method === "GET" && endpoint === "/models")
-        return relay(req, res, path, Buffer.alloc(0));
+        return relay(
+          req,
+          res,
+          path,
+          Buffer.alloc(0),
+          new Map((await getModels()).map((m) => [m.slug, m.label])),
+        );
       if (req.method !== "POST" || !/^\/responses(?:\/[a-zA-Z0-9_-]+)*$/.test(endpoint))
         return fail(res, 404, "Unsupported route");
       const body = await readBody(req);
@@ -146,7 +164,8 @@ export function createRouter(settings: Settings, infer = runClaude, relay = forw
         res.once("close", () => active--);
         return relay(req, res, path, body);
       }
-      if (!aliases.has(data.model) || endpoint !== "/responses")
+      const choice = (await getModels()).find((m) => m.slug === data.model);
+      if (!choice || endpoint !== "/responses")
         return fail(res, 400, "Unsupported Claude operation. Try a new thread.");
       if (active >= 8) return fail(res, 429, "Claude is busy");
       const input = validateRequest(data);
@@ -166,7 +185,11 @@ export function createRouter(settings: Settings, infer = runClaude, relay = forw
       }, 15000);
       active++;
       try {
-        const output = await infer(input, ctrl.signal, settings);
+        const output = await infer(input, ctrl.signal, {
+          binary: settings.binary,
+          cwd: settings.cwd,
+          target: choice.target,
+        });
         const response = responseObject(input, output);
         if (!res.headersSent)
           res.writeHead(200, {
