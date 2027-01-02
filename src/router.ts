@@ -4,7 +4,7 @@ import { zstdDecompressSync, gunzipSync } from "node:zlib";
 import { modelSource } from "./models.ts";
 import { merge } from "./catalog.ts";
 import { validateRequest } from "./request.ts";
-import { responseObject, streamResponse } from "./responses.ts";
+import { responseObject, createResponseStream } from "./responses.ts";
 import { runClaude, type Runtime } from "./claude.ts";
 
 const limit = 128 * 1024 * 1024;
@@ -173,30 +173,39 @@ export function createRouter(
       res.once("close", () => {
         if (!res.writableEnded) ctrl.abort();
       });
-      const beat = setInterval(() => {
-        if (input.stream && !res.destroyed) {
-          if (!res.headersSent)
-            res.writeHead(200, {
-              "content-type": "text/event-stream",
-              "cache-control": "no-store",
-            });
-          res.write(": keep-alive\n\n");
-        }
-      }, 15000);
-      active++;
-      try {
-        const output = await infer(input, ctrl.signal, {
-          binary: settings.binary,
-          cwd: settings.cwd,
-          target: choice.target,
-        });
-        const response = responseObject(input, output);
+      const write = (frame: string) => {
+        if (res.destroyed || res.writableEnded) return;
         if (!res.headersSent)
           res.writeHead(200, {
-            "content-type": input.stream ? "text/event-stream" : "application/json",
-            "cache-control": "no-store",
+            "content-type": "text/event-stream; charset=utf-8",
+            "cache-control": "no-store, no-transform",
+            "x-accel-buffering": "no",
           });
-        res.end(input.stream ? await streamResponse(response).text() : JSON.stringify(response));
+        res.write(frame);
+      };
+      const stream = input.stream ? createResponseStream(input, write) : undefined;
+      const beat = stream ? setInterval(() => write(": keep-alive\n\n"), 15000) : undefined;
+      active++;
+      try {
+        const output = await infer(
+          input,
+          ctrl.signal,
+          {
+            binary: settings.binary,
+            cwd: settings.cwd,
+            target: choice.target,
+          },
+          stream?.push,
+        );
+        if (ctrl.signal.aborted) return;
+        const response = responseObject(input, output);
+        if (stream) {
+          stream.finish(response);
+          res.end();
+        } else {
+          res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+          res.end(JSON.stringify(response));
+        }
       } catch {
         fail(
           res,

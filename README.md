@@ -82,7 +82,7 @@ Codex app / CLI
 Duet extends the live model list and translates Claude's structured replies into Codex tool calls. Codex runs the tools under your existing approval policy. Claude Code runs in restricted mode with its built-in tools disabled.
 
 - **Tools** · Function calls, custom tools, namespaces, discovery and inline screenshots. Browser and MCP availability depend on the host. Hosted web search and individual plugins can behave differently.
-- **Streaming** · Claude returns a complete step at a time. Duet emits Responses events over HTTP. OpenAI traffic also uses HTTP streaming.
+- **Streaming** · Claude replies appear as Claude Code generates them. Tool calls wait for validation. If a turn has no partial text, Duet delivers the final reply once.
 - **Limits** · Long-thread compaction on Claude, audio and feature parity across models are outside the current scope. Start a new thread if you reach a context limit.
 
 ## Is this allowed?

@@ -65,7 +65,7 @@ test(
       binary,
       `#!/bin/sh
 case "$1" in
---help) echo '--restricted --strict-mcp-config --json-schema --no-session-persistence --setting-sources' ;;
+--help) echo '--restricted --strict-mcp-config --json-schema --include-partial-messages --no-session-persistence --setting-sources' ;;
 auth) echo '{"loggedIn":true}' ;;
 *) exit 42 ;;
 esac

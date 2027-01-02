@@ -73,6 +73,7 @@ function checkClaude(bin, cwd) {
     "--restricted",
     "--strict-mcp-config",
     "--json-schema",
+    "--include-partial-messages",
     "--no-session-persistence",
     "--setting-sources",
   ]) {
@@ -235,6 +236,7 @@ async function main() {
   readExtras(modelFile);
   const files = [
     "catalog",
+    "partial",
     "claude",
     "request",
     "responses",

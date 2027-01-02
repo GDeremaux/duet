@@ -114,137 +114,98 @@ export function responseObject(request: ResponsesRequest, output: ProxyOutput) {
   };
 }
 
-const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+type ResponseData = ReturnType<typeof responseObject>;
 
-export function streamResponse(response: ReturnType<typeof responseObject>): Response {
-  const pending = { ...response, status: "in_progress", output: [], usage: null };
-  let sequence = 0;
-  const chunks = [
-    sse("response.created", {
-      type: "response.created",
-      sequence_number: sequence++,
-      response: pending,
-    }),
-  ];
-  response.output.forEach((item, outputIndex) => {
-    const inProgress: OutputItem = { ...item, status: "in_progress" };
-    if (item.type === "message") inProgress.content = [];
-    if (item.type === "function_call") inProgress.arguments = "";
-    if (item.type === "custom_tool_call") inProgress.input = "";
-    chunks.push(
-      sse("response.output_item.added", {
-        type: "response.output_item.added",
-        sequence_number: sequence++,
-        output_index: outputIndex,
-        item: inProgress,
-      }),
-    );
-    if (item.type === "message") {
-      const part = (item.content as Array<Record<string, unknown>>)[0];
-      const emptyPart = { ...part, text: "" };
-      chunks.push(
-        sse("response.content_part.added", {
-          type: "response.content_part.added",
-          sequence_number: sequence++,
-          item_id: item.id,
-          output_index: outputIndex,
-          content_index: 0,
-          part: emptyPart,
-        }),
-      );
-      chunks.push(
-        sse("response.output_text.delta", {
-          type: "response.output_text.delta",
-          sequence_number: sequence++,
-          item_id: item.id,
-          output_index: outputIndex,
-          content_index: 0,
-          delta: part.text,
-        }),
-      );
-      chunks.push(
-        sse("response.output_text.done", {
-          type: "response.output_text.done",
-          sequence_number: sequence++,
-          item_id: item.id,
-          output_index: outputIndex,
-          content_index: 0,
-          text: part.text,
-        }),
-      );
-      chunks.push(
-        sse("response.content_part.done", {
-          type: "response.content_part.done",
-          sequence_number: sequence++,
-          item_id: item.id,
-          output_index: outputIndex,
-          content_index: 0,
-          part,
-        }),
-      );
-    } else if (item.type === "function_call") {
-      chunks.push(
-        sse("response.function_call_arguments.delta", {
-          type: "response.function_call_arguments.delta",
-          sequence_number: sequence++,
-          item_id: item.id,
-          output_index: outputIndex,
-          delta: item.arguments,
-        }),
-      );
-      chunks.push(
-        sse("response.function_call_arguments.done", {
-          type: "response.function_call_arguments.done",
-          sequence_number: sequence++,
-          item_id: item.id,
-          output_index: outputIndex,
-          arguments: item.arguments,
-        }),
-      );
-    } else if (item.type === "custom_tool_call") {
-      chunks.push(
-        sse("response.custom_tool_call_input.delta", {
-          type: "response.custom_tool_call_input.delta",
-          sequence_number: sequence++,
-          item_id: item.id,
-          call_id: item.call_id,
-          output_index: outputIndex,
-          delta: item.input,
-        }),
-      );
-      chunks.push(
-        sse("response.custom_tool_call_input.done", {
-          type: "response.custom_tool_call_input.done",
-          sequence_number: sequence++,
-          item_id: item.id,
-          call_id: item.call_id,
-          output_index: outputIndex,
-          input: item.input,
-        }),
-      );
+// Keep one set of IDs and a single sequence counter for partial text and final tools.
+export function createResponseStream(request: ResponsesRequest, write: (frame: string) => void) {
+  const responseId = id("resp");
+  const createdAt = Math.floor(Date.now() / 1000);
+  const messageId = id("msg");
+  const messageRef = { item_id: messageId, output_index: 0, content_index: 0 };
+  let sequence = 0,
+    prefix = "";
+  let ended = false;
+  function event(type: string, fields: Record<string, unknown>) {
+    if (ended) throw Error("Response already closed");
+    const data = { type, sequence_number: sequence++, ...fields };
+    write("event: " + type + "\ndata: " + JSON.stringify(data) + "\n\n");
+  }
+  function start() {
+    if (sequence !== 0) return;
+    const empty = responseObject(request, {
+      text: "",
+      toolCalls: [],
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+    });
+    event("response.created", {
+      response: {
+        ...empty,
+        id: responseId,
+        created_at: createdAt,
+        status: "in_progress",
+        usage: null,
+      },
+    });
+  }
+  function push(text: string) {
+    if (!text) return;
+    start();
+    if (!prefix) {
+      event("response.output_item.added", {
+        output_index: 0,
+        item: {
+          id: messageId,
+          type: "message",
+          role: "assistant",
+          status: "in_progress",
+          content: [],
+        },
+      });
+      event("response.content_part.added", {
+        ...messageRef,
+        part: { type: "output_text", annotations: [], text: "" },
+      });
     }
-    chunks.push(
-      sse("response.output_item.done", {
-        type: "response.output_item.done",
-        sequence_number: sequence++,
-        output_index: outputIndex,
-        item,
-      }),
-    );
-  });
-  chunks.push(
-    sse("response.completed", {
-      type: "response.completed",
-      sequence_number: sequence++,
-      response,
-    }),
-  );
-  chunks.push("data: [DONE]\n\n");
-  return new Response(chunks.join(""), {
-    headers: {
-      "content-type": "text/event-stream",
-      "cache-control": "no-cache",
-      connection: "keep-alive",
-    },
-  });
+    event("response.output_text.delta", { ...messageRef, delta: text });
+    prefix += text;
+  }
+  function finish(response: ResponseData) {
+    const first = response.output[0];
+    const part =
+      first?.type === "message" ? (first.content as Array<{ text: string }>)[0] : undefined;
+    const text = part?.text ?? "";
+    if (!text.startsWith(prefix)) throw Error("Claude revised already streamed text");
+    start();
+    // The final result may include a tail, or the whole message on a CLI without deltas.
+    push(text.slice(prefix.length));
+    const output = response.output.map((item, output_index) => {
+      if (item.type === "message") {
+        item = { ...item, id: messageId };
+        event("response.output_text.done", { ...messageRef, text });
+        event("response.content_part.done", { ...messageRef, part });
+      } else {
+        const pending: OutputItem = { ...item, status: "in_progress" };
+        if (item.type === "function_call") pending.arguments = "";
+        if (item.type === "custom_tool_call") pending.input = "";
+        event("response.output_item.added", { output_index, item: pending });
+        const ref = { item_id: item.id, output_index };
+        if (item.type === "function_call") {
+          event("response.function_call_arguments.delta", { ...ref, delta: item.arguments });
+          event("response.function_call_arguments.done", { ...ref, arguments: item.arguments });
+        } else if (item.type === "custom_tool_call") {
+          const custom = { ...ref, call_id: item.call_id };
+          event("response.custom_tool_call_input.delta", { ...custom, delta: item.input });
+          event("response.custom_tool_call_input.done", { ...custom, input: item.input });
+        }
+      }
+      event("response.output_item.done", { output_index, item });
+      return item;
+    });
+    event("response.completed", {
+      response: { ...response, id: responseId, created_at: createdAt, output },
+    });
+    ended = true;
+    write("data: [DONE]\n\n");
+  }
+  return { push, finish };
 }

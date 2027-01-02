@@ -1,3 +1,4 @@
+import { partialText, type PartialEvent } from "./partial.ts";
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
 import {
@@ -60,6 +61,7 @@ export function buildClaudeArgs(request: ResponsesRequest, target?: string): str
     "--output-format",
     "stream-json",
     "--verbose",
+    ...(request.stream ? ["--include-partial-messages"] : []),
     "--model",
     target ?? resolveModel(request.model),
     "--disallowed-tools",
@@ -71,7 +73,11 @@ export function buildClaudeArgs(request: ResponsesRequest, target?: string): str
   ];
 }
 
-type PendingTurn = { resolve: (result: ClaudeResult) => void; reject: (error: Error) => void };
+type PendingTurn = {
+  onEvent?: (event: PartialEvent) => void;
+  resolve: (result: ClaudeResult) => void;
+  reject: (error: Error) => void;
+};
 type ClaudeProcess = {
   stdin: { write(data: string): unknown; end(): unknown };
   stdout: ReadableStream<Uint8Array>;
@@ -124,7 +130,7 @@ class ClaudeWorker {
     });
   }
 
-  async run(prompt: unknown[]): Promise<ClaudeResult> {
+  async run(prompt: unknown[], onText?: (text: string) => void): Promise<ClaudeResult> {
     if (this.closed) throw new Error("Claude CLI worker is closed");
     if (this.pending) throw new Error("Claude CLI worker is already processing a turn");
     if (this.idleTimer) clearTimeout(this.idleTimer);
@@ -136,6 +142,7 @@ class ClaudeWorker {
         reject(new Error(`Claude CLI timed out after ${timeoutMs}ms`));
       }, timeoutMs);
       this.pending = {
+        onEvent: onText ? partialText(onText) : undefined,
         resolve: (result) => {
           clearTimeout(timeout);
           resolve(result);
@@ -207,25 +214,32 @@ class ClaudeWorker {
       buffer = lines.pop() ?? "";
       for (const line of lines) this.acceptLine(line);
     }
+    buffer += decoder.decode();
     if (buffer) this.acceptLine(buffer);
   }
 
   private acceptLine(line: string): void {
+    let value:
+      | ClaudeResult
+      | { type: "stream_event"; event: PartialEvent }
+      | { type: "system"; subtype: string; tools?: string[]; mcp_servers?: unknown[] };
     try {
-      const value = JSON.parse(line) as
-        | ClaudeResult
-        | { type: "system"; subtype: string; tools?: string[]; mcp_servers?: unknown[] };
-      if (value.type === "system" && value.subtype === "init") {
-        if (value.tools?.some((t) => t !== "StructuredOutput") || value.mcp_servers?.length)
-          return this.fail(new Error("Unexpected native tools"));
-      }
-      if (value.type !== "result" || !this.pending) return;
-      const pending = this.pending;
-      this.pending = undefined;
-      pending.resolve(value);
+      value = JSON.parse(line);
     } catch {
-      // Ignore non-JSON diagnostics from the CLI.
+      return;
     }
+    if (value.type === "stream_event") {
+      if (value.event) this.pending?.onEvent?.(value.event);
+      return;
+    }
+    if (value.type === "system" && value.subtype === "init") {
+      if (value.tools?.some((t) => t !== "StructuredOutput") || value.mcp_servers?.length)
+        return this.fail(new Error("Unexpected native tools"));
+    }
+    if (value.type !== "result" || !this.pending) return;
+    const pending = this.pending;
+    this.pending = undefined;
+    pending.resolve(value);
   }
 }
 
@@ -247,7 +261,7 @@ function continuationWorker(request: ResponsesRequest): ClaudeWorker | undefined
 }
 
 function toolSignature(request: ResponsesRequest): string {
-  return JSON.stringify([request.instructions, request.tools]);
+  return JSON.stringify([!!request.stream, request.instructions, request.tools]);
 }
 
 export function estimateVisibleTokens(value: string): number {
@@ -259,17 +273,26 @@ export async function runClaude(
   request: ResponsesRequest,
   signal: AbortSignal,
   runtime: Runtime,
+  onText?: (text: string) => void,
 ): Promise<ProxyOutput> {
+  let emitted = false;
+  const forward = onText
+    ? (text: string) => {
+        emitted = true;
+        onText(text);
+      }
+    : undefined;
   let worker = continuationWorker(request);
   const delta = worker ? continuationRequest(request, worker.callIds) : undefined;
   let prepared = prepareClaudePrompt(delta ?? request);
   let result: ClaudeResult;
   signal.throwIfAborted();
-  signal.addEventListener("abort", () => worker?.cancel(), { once: true });
+  const cancel = () => worker?.cancel();
+  signal.addEventListener("abort", cancel, { once: true });
   try {
-    result = await (worker ??= new ClaudeWorker(request, runtime)).run(prepared.prompt);
+    result = await (worker ??= new ClaudeWorker(request, runtime)).run(prepared.prompt, forward);
   } catch (error) {
-    if (!delta || signal.aborted) {
+    if (!delta || signal.aborted || emitted) {
       worker?.close();
       throw error;
     }
@@ -278,11 +301,13 @@ export async function runClaude(
     prepared = prepareClaudePrompt(request);
     worker = new ClaudeWorker(request, runtime);
     try {
-      result = await worker.run(prepared.prompt);
+      result = await worker.run(prepared.prompt, forward);
     } catch (fallbackError) {
       worker.close();
       throw fallbackError;
     }
+  } finally {
+    signal.removeEventListener("abort", cancel);
   }
   if (result.is_error) {
     worker.close();

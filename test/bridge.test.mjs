@@ -11,7 +11,7 @@ import {
   prepareClaudePrompt,
   toolDescriptors,
 } from "../src/request.ts";
-import { responseObject, streamResponse } from "../src/responses.ts";
+import { responseObject, createResponseStream } from "../src/responses.ts";
 
 const model = "claude-opus";
 const tools = [
@@ -94,7 +94,10 @@ test("tool round trip supports custom input, namespaces, computer and discovery"
   assert.equal(fn.name, "inspect");
   assert.equal(computer.action.type, "click");
   assert.equal(search.arguments.query, "foo");
-  const text = await streamResponse(result).text();
+  let text = "";
+  createResponseStream(request, (frame) => {
+    text += frame;
+  }).finish(result);
   assert.match(text, /response\.completed/);
   assert.ok(text.endsWith("data: [DONE]\n\n"));
   const next = { type: "function_call_output", call_id: "c1", output: "Done" };
