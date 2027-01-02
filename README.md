@@ -1,19 +1,10 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/dark.svg">
-    <img alt="Duet — Use your Claude subscription inside Codex." src="docs/light.svg" width="100%">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/still-dark.png">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/still-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/duet-dark.gif">
+    <img src="docs/duet-light.gif" width="100%" alt="Duet — Use your Claude subscription inside Codex. Illustrated demo of Astra building a focus timer and Claude Opus testing it in the built-in browser.">
   </picture>
-</p>
-
-**Duet adds Claude models to Codex.** Pick Opus, Fable, Sonnet or Haiku alongside your GPT models. Switch mid-conversation in the desktop app or CLI without losing the thread or restarting Codex.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce)" srcset="docs/model-picker.png" width="375">
-    <img src="docs/demo.gif" width="760" alt="Illustrated demo. Astra builds a focus timer, then Claude Opus starts it in the built-in Codex browser.">
-  </picture>
-  <br>
-  <sub>Illustrated demo · <a href="docs/model-picker.png">View the model picker</a></sub>
 </p>
 
 <p align="center">
@@ -23,10 +14,12 @@
 </p>
 <p align="center">
   <a href="#installation">Install</a> ·
-  <a href="#try-it">Try it</a> ·
+  <a href="docs/model-picker.png">Model picker</a> ·
   <a href="docs/setup.md">Setup & recovery</a> ·
   <a href="SECURITY.md">Privacy</a>
 </p>
+
+**Duet adds Claude models to Codex.** Pick Opus, Fable, Sonnet or Haiku alongside your GPT models. Switch mid-conversation in the desktop app or CLI without losing the thread or restarting Codex.
 
 ## Installation
 
