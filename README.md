@@ -101,4 +101,4 @@ The Claude request and response adapters build on [JPM's claude-codex-proxy](htt
 
 Independent, unofficial project. OpenAI and Anthropic do not endorse Duet. Use your own accounts and follow both providers' terms.
 
-[MIT](LICENSE) · [Contributing](CONTRIBUTING.md)
+[MIT](LICENSE) · [Contributing](CONTRIBUTING.md) · [Brand kit](docs/brand/)
