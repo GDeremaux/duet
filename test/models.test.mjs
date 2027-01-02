@@ -18,10 +18,7 @@ const entries = [
 ];
 test("primary models follow CLI labels and keep stable alias targets", () => {
   const picked = chooseModels(choices(entries), []);
-  const models = merge(
-    [{ slug: "gpt-future", visibility: "list" }],
-    new Map(picked.map((m) => [m.slug, m.label])),
-  );
+  const models = merge([{ slug: "gpt-future", visibility: "list" }], picked);
   assert.deepEqual(
     models.slice(1).map((m) => [m.slug, m.display_name]),
     [

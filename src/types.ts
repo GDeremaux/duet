@@ -18,6 +18,7 @@ export type ResponseContentPart = {
 };
 
 export type ResponseInputItem = {
+  reasoning?: { effort?: string | null };
   type?: string;
   role?: string;
   content?: string | ResponseContentPart[];
@@ -36,6 +37,7 @@ export type ResponseInputItem = {
 };
 
 export type ResponsesRequest = {
+  reasoning?: { effort?: string | null };
   model: string;
   instructions?: string;
   input: string | ResponseInputItem[];

@@ -34,7 +34,7 @@ The login entry uses the name `io.github.gderemaux.duet`. Desktop-only users can
 
 ## Choosing models
 
-Run `node duet.mjs models` from your checkout. The command queries Claude Code for model metadata without sending a prompt. It prints the model IDs, labels, status and location of your preferences.
+Run `node duet.mjs models` from your checkout. The command queries Claude Code for model metadata without sending a prompt. It prints the model IDs, labels, status, supported effort levels and location of your preferences.
 
 By default, the picker follows Claude Code’s main selection. An alias like `claude-opus` always launches `--model opus`. To keep an older version alongside it, copy its exact optional ID into `~/.codex/duet/models.json` (or `$CODEX_HOME/duet/models.json`).
 
@@ -47,6 +47,12 @@ By default, the picker follows Claude Code’s main selection. An alias like `cl
 These are examples. Include only IDs reported by your client. Save the file, run `node duet.mjs models` again, then refresh Codex or reopen it if its list is cached. An enabled ID is passed to Claude Code as written. The provider may restrict, retire or substitute a model. Reset `extraModels` to `[]` to restore the default list. Switch away from an optional model before removing it.
 
 Duet rereads your preferences on catalog and Claude requests. It refreshes Claude Code metadata on demand after five minutes or when the executable changes. If discovery fails, Duet retries after 30 seconds and uses its last in-memory list or the four unversioned aliases. The updater preserves the preferences file.
+
+## Reasoning effort
+
+Choose a Claude model in the Codex picker and adjust its effort slider. The selection applies on the next turn. Run `node duet.mjs models` to see which levels your Claude Code client reports for each model. The supported range can include `low`, `medium`, `high`, `xhigh` and `max`. GPT-specific modes such as `ultra` and `persistent` are omitted.
+
+For example, start Codex CLI with `codex -m claude-opus -c 'model_reasoning_effort="high"'`. Duet passes the selected level as `--effort high` to Claude Code. When the client reports no effort controls, Duet leaves the setting to Claude Code. If a previously selected level is unavailable, choose a supported one. Reopen Codex once if the picker still has its old cached list after an update.
 
 ## Updates
 

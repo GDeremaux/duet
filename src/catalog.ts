@@ -1,3 +1,4 @@
+import { effortSettings, type Effort } from "./effort.ts";
 export const aliases = new Map([
   ["claude-opus", "Opus"],
   ["claude-fable", "Fable"],
@@ -7,18 +8,26 @@ export const aliases = new Map([
 
 type Model = { slug: string; visibility?: string; priority?: number; [key: string]: unknown };
 
-export function merge(models: Model[], labels: ReadonlyMap<string, string> = aliases) {
+export type CatalogChoice = { slug: string; label: string; efforts: readonly Effort[] };
+export function merge(
+  models: Model[],
+  choices: readonly CatalogChoice[] = Array.from(aliases, ([slug, label]) => ({
+    slug,
+    label,
+    efforts: [],
+  })),
+) {
   // Inherit the current client's tool dialect, without pinning a specific GPT release.
   const base =
     models.find((m) => m.visibility === "list" && m.slug?.startsWith("gpt-")) ??
-    models.find((m) => m.visibility === "list" && !labels.has(m.slug));
+    models.find((m) => m.visibility === "list" && !choices.some((c) => c.slug === m.slug));
   if (!base) return models;
   const existing = new Set(models.map((m) => m.slug));
   return [
     ...models,
-    ...Array.from(labels)
-      .filter(([slug]) => !existing.has(slug))
-      .map(([slug, name], i) => ({
+    ...choices
+      .filter(({ slug }) => !existing.has(slug))
+      .map(({ slug, label: name, efforts }, i) => ({
         ...base,
         slug,
         display_name: "Claude " + name,
@@ -38,9 +47,7 @@ export function merge(models: Model[], labels: ReadonlyMap<string, string> = ali
         use_responses_lite: false,
         support_verbosity: false,
         default_verbosity: null,
-        supports_reasoning_effort_updates: false,
-        supported_reasoning_levels: [{ effort: "medium", description: "Claude Code default" }],
-        default_reasoning_level: "medium",
+        ...effortSettings(efforts),
       })),
   ];
 }

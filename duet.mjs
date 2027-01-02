@@ -173,7 +173,8 @@ async function main() {
       console.log(
         row.slug.padEnd(35),
         row.label.padEnd(23),
-        row.extra ? (extras.includes(row.slug) ? "enabled" : "optional") : "default",
+        (row.extra ? (extras.includes(row.slug) ? "enabled" : "optional") : "default").padEnd(10),
+        row.efforts.join(" ") || "default effort",
       );
     for (const value of extras)
       if (!rows.some((row) => row.slug === value)) console.warn("Unavailable:", value);
@@ -236,6 +237,7 @@ async function main() {
   readExtras(modelFile);
   const files = [
     "catalog",
+    "effort",
     "partial",
     "claude",
     "request",

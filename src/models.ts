@@ -1,3 +1,4 @@
+import { supportedEfforts, type Effort } from "./effort.ts";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { readFileSync, statSync } from "node:fs";
@@ -5,13 +6,27 @@ import { join } from "node:path";
 import { aliases } from "./catalog.ts";
 import { claudeEnv, type Runtime } from "./claude.ts";
 
-export type Choice = { slug: string; label: string; target: string; extra: boolean };
-type Row = { value?: string; displayName?: string; resolvedModel?: string; overflow?: boolean };
-export const fallback = Array.from(aliases, ([slug, label]) => ({
+export type Choice = {
+  slug: string;
+  label: string;
+  target: string;
+  extra: boolean;
+  efforts: Effort[];
+};
+type Row = {
+  value?: string;
+  displayName?: string;
+  resolvedModel?: string;
+  overflow?: boolean;
+  supportsEffort?: boolean;
+  supportedEffortLevels?: unknown;
+};
+export const fallback: Choice[] = Array.from(aliases, ([slug, label]) => ({
   slug,
   label,
   target: slug.slice(7),
   extra: false,
+  efforts: [],
 }));
 const versioned = /^claude-[a-z][a-z0-9-]*-\d+(?:-\d+)*$/;
 
@@ -37,6 +52,7 @@ export function choices(rows: Row[]): Choice[] {
       slug,
       label,
       target: value,
+      efforts: supportedEfforts(row),
       extra: row.overflow === true || (isId && row.overflow !== false),
     });
   }

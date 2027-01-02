@@ -63,6 +63,8 @@ In the app, open the model picker. In an interactive CLI session, use `/model`. 
 | Claude Sonnet 5.6 | `codex -m claude-sonnet` |
 | Claude Haiku 5.5 | `codex -m claude-haiku` |
 
+**Reasoning effort** · Use the Codex effort slider to adjust Claude between turns. Duet reads the levels available for each model from Claude Code and passes the selection to its CLI. [Effort settings](docs/setup.md#reasoning-effort)
+
 For a quick check, give one model a made-up word. Switch models and ask for it back. Try a read-only tool call next.
 
 **Want an older model too?** Run `node duet.mjs models` to see the IDs available to you. [Add optional versions](docs/setup.md#choosing-models) in `~/.codex/duet/models.json`. Your preferences survive Duet updates.

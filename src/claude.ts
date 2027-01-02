@@ -1,3 +1,4 @@
+import type { Effort } from "./effort.ts";
 import { partialText, type PartialEvent } from "./partial.ts";
 import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
@@ -13,7 +14,13 @@ import type { ClaudeResult, ProxyOutput, ResponsesRequest } from "./types.ts";
 import { aliases } from "./catalog.ts";
 import type { ReadableStream } from "node:stream/web";
 import { dirname, delimiter } from "node:path";
-export type Runtime = { binary: string; cwd: string; modelsFile?: string; target?: string };
+export type Runtime = {
+  binary: string;
+  cwd: string;
+  modelsFile?: string;
+  target?: string;
+  effort?: Effort;
+};
 export function claudeEnv(binary: string) {
   const env: NodeJS.ProcessEnv = {};
   for (const key of [
@@ -46,7 +53,11 @@ export function resolveModel(model: string): string {
   return name.toLowerCase();
 }
 
-export function buildClaudeArgs(request: ResponsesRequest, target?: string): string[] {
+export function buildClaudeArgs(
+  request: ResponsesRequest,
+  target?: string,
+  effort?: Effort,
+): string[] {
   return [
     "-p",
     "--restricted",
@@ -64,6 +75,7 @@ export function buildClaudeArgs(request: ResponsesRequest, target?: string): str
     ...(request.stream ? ["--include-partial-messages"] : []),
     "--model",
     target ?? resolveModel(request.model),
+    ...(effort ? ["--effort", effort] : []),
     "--disallowed-tools",
     "ToolSearch,WebFetch,WebSearch",
     "--system-prompt",
@@ -103,8 +115,8 @@ class ClaudeWorker {
 
   constructor(request: ResponsesRequest, runtime: Runtime) {
     this.model = request.model;
-    this.toolSignature = toolSignature(request);
-    const proc = spawn(runtime.binary, buildClaudeArgs(request, runtime.target), {
+    this.toolSignature = toolSignature(request, runtime);
+    const proc = spawn(runtime.binary, buildClaudeArgs(request, runtime.target, runtime.effort), {
       cwd: runtime.cwd,
       env: claudeEnv(runtime.binary),
       windowsHide: true,
@@ -243,14 +255,14 @@ class ClaudeWorker {
   }
 }
 
-function continuationWorker(request: ResponsesRequest): ClaudeWorker | undefined {
+function continuationWorker(request: ResponsesRequest, runtime: Runtime): ClaudeWorker | undefined {
   if (typeof request.input === "string") return undefined;
   for (let index = request.input.length - 1; index >= 0; index--) {
     const callId = request.input[index].call_id;
     const worker = callId ? workersByCallId.get(callId) : undefined;
     if (worker?.model !== request.model) continue;
     if (
-      worker.toolSignature === toolSignature(request) &&
+      worker.toolSignature === toolSignature(request, runtime) &&
       continuationRequest(request, worker.callIds)
     )
       return worker;
@@ -260,8 +272,14 @@ function continuationWorker(request: ResponsesRequest): ClaudeWorker | undefined
   return undefined;
 }
 
-function toolSignature(request: ResponsesRequest): string {
-  return JSON.stringify([!!request.stream, request.instructions, request.tools]);
+function toolSignature(request: ResponsesRequest, runtime: Runtime): string {
+  return JSON.stringify([
+    runtime.target,
+    runtime.effort,
+    !!request.stream,
+    request.instructions,
+    request.tools,
+  ]);
 }
 
 export function estimateVisibleTokens(value: string): number {
@@ -282,7 +300,7 @@ export async function runClaude(
         onText(text);
       }
     : undefined;
-  let worker = continuationWorker(request);
+  let worker = continuationWorker(request, runtime);
   const delta = worker ? continuationRequest(request, worker.callIds) : undefined;
   let prepared = prepareClaudePrompt(delta ?? request);
   let result: ClaudeResult;

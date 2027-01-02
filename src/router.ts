@@ -2,7 +2,8 @@ import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import https from "node:https";
 import { zstdDecompressSync, gunzipSync } from "node:zlib";
 import { modelSource } from "./models.ts";
-import { merge } from "./catalog.ts";
+import { effortForTurn } from "./effort.ts";
+import { merge, type CatalogChoice } from "./catalog.ts";
 import { validateRequest } from "./request.ts";
 import { responseObject, createResponseStream } from "./responses.ts";
 import { runClaude, type Runtime } from "./claude.ts";
@@ -53,7 +54,7 @@ function forward(
   res: Reply,
   path: string,
   body: Buffer,
-  labels?: ReadonlyMap<string, string>,
+  choices?: readonly CatalogChoice[],
 ) {
   const headers = { ...req.headers };
   for (const k of [
@@ -86,7 +87,7 @@ function forward(
             decode(await readBody(r), r.headers["content-encoding"]).toString(),
           );
           if (!Array.isArray(data.models)) throw Error("Missing models");
-          data.models = merge(data.models, labels);
+          data.models = merge(data.models, choices);
           res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
           res.end(JSON.stringify(data));
         } catch {
@@ -147,13 +148,7 @@ export function createRouter(
       }
       if (!req.headers.authorization) return fail(res, 403, "Missing Codex authorization");
       if (req.method === "GET" && endpoint === "/models")
-        return relay(
-          req,
-          res,
-          path,
-          Buffer.alloc(0),
-          new Map((await getModels()).map((m) => [m.slug, m.label])),
-        );
+        return relay(req, res, path, Buffer.alloc(0), await getModels());
       if (req.method !== "POST" || !/^\/responses(?:\/[a-zA-Z0-9_-]+)*$/.test(endpoint))
         return fail(res, 404, "Unsupported route");
       const body = await readBody(req);
@@ -169,6 +164,16 @@ export function createRouter(
         return fail(res, 400, "Unsupported Claude operation. Try a new thread.");
       if (active >= 8) return fail(res, 429, "Claude is busy");
       const input = validateRequest(data);
+      let effort;
+      try {
+        effort = effortForTurn(input, choice.efforts);
+      } catch {
+        return fail(
+          res,
+          400,
+          "Unsupported reasoning effort. Choose one of: " + choice.efforts.join(", "),
+        );
+      }
       const ctrl = new AbortController();
       res.once("close", () => {
         if (!res.writableEnded) ctrl.abort();
@@ -194,6 +199,7 @@ export function createRouter(
             binary: settings.binary,
             cwd: settings.cwd,
             target: choice.target,
+            effort,
           },
           stream?.push,
         );

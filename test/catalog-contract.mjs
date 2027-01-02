@@ -33,7 +33,9 @@ const model = {
 };
 const dir = mkdtempSync(join(tmpdir(), "duet-contract-"));
 const catalog = join(dir, "catalog.json");
-writeFileSync(catalog, JSON.stringify({ models: merge([model]) }));
+const levels = ["low", "medium", "high", "xhigh", "max"];
+const picker = Array.from(aliases, ([slug, label]) => ({ slug, label, efforts: levels }));
+writeFileSync(catalog, JSON.stringify({ models: merge([model], picker) }));
 const config = editConfig("", "http://127.0.0.1:1/fixture");
 writeFileSync(
   join(dir, "config.toml"),
@@ -61,7 +63,14 @@ try {
       const found = msg.result.data.map((m) => m.model);
       for (const name of [model.slug, ...aliases.keys()])
         assert.ok(found.includes(name), "Missing " + name);
-      console.log("Codex accepted", found);
+      for (const row of msg.result.data.filter((m) => aliases.has(m.model))) {
+        assert.deepEqual(
+          row.supportedReasoningEfforts.map((option) => option.reasoningEffort),
+          levels,
+        );
+        assert.equal(row.defaultReasoningEffort, "medium");
+      }
+      console.log("Codex accepted", found, levels);
       received = true;
       break;
     }

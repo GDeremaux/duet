@@ -98,7 +98,7 @@ const serializeItem = (item: ResponseInputItem): string => {
   if (item.type === "computer_call_output") {
     return "<computer_result>" + JSON.stringify(item.output) + "</computer_result>";
   }
-  if (item.type === "reasoning") return "";
+  if (item.type === "reasoning" || item.type === "configuration_update") return "";
   const role = item.role ?? (item.type === "message" ? "user" : (item.type ?? "input"));
   return `<${role}>\n${textFromContent(item.content)}\n</${role}>`;
 };
